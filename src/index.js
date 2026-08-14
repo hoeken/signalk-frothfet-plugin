@@ -2,6 +2,7 @@ const YarrboardClient = require("yarrboard-client");
 const { SignalKBus } = require("./signalk-bus.js");
 const { BoardProxyManager } = require("./board-proxy.js");
 const { ControlRouter } = require("./control-router.js");
+const openApi = require("./openApi.json");
 
 module.exports = function (app) {
   var plugin = {};
@@ -184,6 +185,11 @@ module.exports = function (app) {
       res.json(plugin.boardProxies ? plugin.boardProxies.boards() : []),
     );
   };
+
+  // Documents the router above; surfaced in the server Admin UI under
+  // Documentation -> OpenAPI. The definition carries a `servers` entry because
+  // the plugin router is mounted at /plugins/{id}, not under the SignalK API path.
+  plugin.getOpenApi = () => openApi;
 
   plugin.schema = {
     title: "Frothfet",

@@ -1,0 +1,98 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Frothfet Plugin API",
+    "version": "1.0.0",
+    "description": "HTTP API exposed by the signalk-frothfet-plugin express router.\n\nThis covers only the plugin's own REST surface, which serves board/proxy metadata to the plugin's landing webapp. Board telemetry and channel control are not part of this API — telemetry is published as Signal K deltas under `electrical.frothfet.*`, and control is done with Signal K PUT requests to `electrical.frothfet.control` (shared) or `electrical.frothfet.{board}.control` (per board).",
+    "license": {
+      "name": "Apache-2.0",
+      "url": "https://www.apache.org/licenses/LICENSE-2.0"
+    }
+  },
+  "servers": [
+    {
+      "url": "/plugins/signalk-frothfet-plugin"
+    }
+  ],
+  "externalDocs": {
+    "description": "Plugin README",
+    "url": "https://github.com/hoeken/signalk-frothfet-plugin#readme"
+  },
+  "tags": [
+    {
+      "name": "boards",
+      "description": "Metadata about the configured Frothfet boards whose remote-access proxy is running."
+    }
+  ],
+  "paths": {
+    "/boards": {
+      "get": {
+        "tags": ["boards"],
+        "summary": "List boards with a running remote-access proxy",
+        "description": "Returns one entry per board that has the remote-access proxy enabled and successfully started. Boards configured without `enable_proxy`, without a `proxy_port`, or whose port collided with another board are not listed. The array is empty while the plugin is stopped or before any proxy has started.\n\nThe landing webapp uses this to build its board links: it keeps the host it was reached on (LAN name, mDNS, Tailscale IP, …) and swaps in each board's `proxy_port`.",
+        "operationId": "listBoards",
+        "responses": {
+          "200": {
+            "description": "The list of proxied boards.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Board"
+                  }
+                },
+                "example": [
+                  {
+                    "host": "frothfet.local",
+                    "name": "Engine Room",
+                    "proxy_port": 3200,
+                    "state": "CONNECTED"
+                  },
+                  {
+                    "host": "192.168.1.42",
+                    "name": "192.168.1.42",
+                    "proxy_port": 3201,
+                    "state": "RETRYING"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Board": {
+        "type": "object",
+        "description": "A configured board whose reverse proxy is listening.",
+        "properties": {
+          "host": {
+            "type": "string",
+            "description": "Hostname or IP the plugin uses to reach the board, as configured.",
+            "example": "frothfet.local"
+          },
+          "name": {
+            "type": "string",
+            "description": "Display name reported by the board. Falls back to `host` until the board's config has arrived.",
+            "example": "Engine Room"
+          },
+          "proxy_port": {
+            "type": "integer",
+            "description": "Local port this board's web UI is served on. Combine with the host you reached this server on to build the board URL.",
+            "example": 3200
+          },
+          "state": {
+            "type": "string",
+            "description": "Current state of the plugin's websocket connection to the board.",
+            "enum": ["IDLE", "CONNECTING", "CONNECTED", "RETRYING", "FAILED"],
+            "example": "CONNECTED"
+          }
+        },
+        "required": ["host", "name", "proxy_port"]
+      }
+    }
+  }
+}
