@@ -1,3 +1,23 @@
+# v1.1.0
+
+### API documentation
+
+- **OpenAPI definition for the plugin's REST surface.** The plugin now ships an
+  OpenAPI 3.0 document describing its `/boards` endpoint, served via
+  `plugin.getOpenApi()` and browsable in the SignalK server Admin UI under
+  Documentation → OpenAPI. The definition carries an explicit `servers` entry
+  (`/plugins/signalk-frothfet-plugin`) because plugin routers are mounted outside
+  the SignalK API path, and it spells out that telemetry and control live on
+  SignalK deltas and PUTs rather than on this HTTP API.
+
+### Access control
+
+- **`/boards` is served at `readonly` access instead of admin-only.** The
+  endpoint returns nothing but board names and proxy ports, which the landing
+  webapp needs in order to build its links; requiring admin meant ordinary
+  read-only users got an empty picker. The plugin falls back to the plain router
+  on SignalK servers that predate `router.access()`.
+
 # v1.0.0
 
 Initial release of the SignalK FrothFET plugin, for the [FrothFET](https://frothfet.com)

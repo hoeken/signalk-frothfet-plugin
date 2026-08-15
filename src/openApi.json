@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "Frothfet Plugin API",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "description": "HTTP API exposed by the signalk-frothfet-plugin express router.\n\nThis covers only the plugin's own REST surface, which serves board/proxy metadata to the plugin's landing webapp. Board telemetry and channel control are not part of this API — telemetry is published as Signal K deltas under `electrical.frothfet.*`, and control is done with Signal K PUT requests to `electrical.frothfet.control` (shared) or `electrical.frothfet.{board}.control` (per board).",
     "license": {
       "name": "Apache-2.0",

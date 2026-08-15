@@ -1,6 +1,6 @@
 {
   "name": "signalk-frothfet-plugin",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Open hardware multi-channel digital load controller.  Data in, control, and remote access.",
   "main": "src/index.js",
   "files": [
