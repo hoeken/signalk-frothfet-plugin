@@ -18,6 +18,18 @@
   read-only users got an empty picker. The plugin falls back to the plain router
   on SignalK servers that predate `router.access()`.
 
+### Webapp icons and home-screen install
+
+- **The board picker can be installed to a phone or tablet home screen.** It now
+  ships a web app manifest and the matching iOS meta tags, so adding it to a
+  home screen gives it the Frothfet icon and launches it standalone, without
+  browser chrome. The status bar follows the page's light/dark theme, and the
+  layout pads around notches and the home indicator.
+- **A full icon set replaces the single `logo.png`.** The favicons, the
+  home-screen icons, and the SignalK app store icon are all generated from one
+  source image by `npm run icons`, so they stay in sync. The app store card and
+  the board tiles now use a properly sized 192×192 PNG.
+
 # v1.0.0
 
 Initial release of the SignalK FrothFET plugin, for the [FrothFET](https://frothfet.com)
