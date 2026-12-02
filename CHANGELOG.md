@@ -1,3 +1,17 @@
+# Unreleased
+
+### Older firmware
+
+- **Boards on the flat pre-2.6 config format work again.** FrothFET firmware
+  2.0.x (YarrboardFramework 2.x, e.g. Rev D boards, which get no newer
+  firmware) sends its config flat — `name`, `uuid`, `firmware_version`, … at
+  the top level and channels as a `pwm` array, with no `config` envelope. The
+  plugin only read the nested layout, so such a board connected but showed up
+  with a hostname-derived name, no channels, no channel telemetry and no
+  control routing. The flat config is now mapped onto the nested layout (only
+  the fields the plugin reads are copied); nested configs pass through
+  unchanged.
+
 # v1.1.0
 
 ### API documentation

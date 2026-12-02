@@ -94,6 +94,36 @@ module.exports = function (app) {
     wH: { units: "J", description: "Consumed energy since board restart", scale: 3600 },
   };
 
+  // Firmware before the nested config schema (FrothFET 2.0.x on YarrboardFramework
+  // 2.x, e.g. Rev D boards, which never got newer firmware) sends its config
+  // flat: `name`, `uuid`, `firmware_version`, ... at the top level and channels
+  // as a `pwm` array, with no `config` envelope. Map the fields the plugin reads
+  // into the nested shape so those boards get channels, names and control too.
+  // Only known fields are copied, so nothing else the board sends is carried
+  // over. Messages that already have a `config` envelope pass through untouched.
+  plugin.normalizeConfigMessage = function (data) {
+    if (!data || data.config !== undefined || !Array.isArray(data.pwm))
+      return data;
+
+    return {
+      msg: data.msg,
+      config: {
+        app: {
+          firmware_version: data.firmware_version,
+          hardware_version: data.hardware_version,
+          build_time: data.build_time,
+        },
+        config: { name: data.name, brightness: data.brightness },
+        network: { uuid: data.uuid },
+        http: { ssl_enabled: data.use_ssl },
+        ota: { arduino_ota_enabled: data.enable_ota },
+        mqtt: { enabled: data.enable_mqtt },
+        pwm: { channels: data.pwm },
+      },
+      capabilities: data.bus_voltage ? { bus_voltage: {} } : undefined,
+    };
+  };
+
   // Build a SignalK meta object from a whitelist entry (units optional).
   plugin.buildMeta = function (meta) {
     const out = { description: meta.description };
@@ -373,6 +403,8 @@ module.exports = function (app) {
     yb.handleConfig = function (data) {
       // The board wraps the real config in a `config` envelope (alongside
       // `capabilities`, `status`, `msgid`); everything below lives under it.
+      // Older firmware sends a flat config instead; normalize it to the same shape.
+      data = plugin.normalizeConfigMessage(data);
       this.config = data.config || {};
 
       let boardPath = this.getBoardPath();

@@ -252,6 +252,66 @@ test("createYarrboard", async (t) => {
     assert.equal(ch.bypassMelody, undefined);
   });
 
+  await t.test("flat config from older firmware (2.0.x) is normalized", () => {
+    const app = createFakeApp();
+    const plugin = createPlugin(app);
+    plugin.pathScheme = "uuid";
+    const yb = plugin.createYarrboard("ff.local");
+
+    // Shape of a FrothFET Rev D on firmware 2.0.0: no `config` envelope, board
+    // fields at the top level, channels as a flat `pwm` array.
+    yb.onmessage({
+      msg: "config",
+      hostname: "frothfet",
+      name: "Frothfet",
+      uuid: "A1B2C3D4E5F6",
+      firmware_version: "2.0.0",
+      hardware_version: "FROTHFET_REV_D",
+      build_time: "2025-10-22T06:24:40Z",
+      use_ssl: false,
+      enable_ota: true,
+      enable_mqtt: true,
+      brightness: 1,
+      admin_pass: "secret",
+      bus_voltage: true,
+      pwm: [
+        { id: 1, name: "Indoor", key: "indoor", enabled: true, type: "light", hasCurrent: true, softFuse: 10, isDimmable: false, defaultState: "ON" },
+        { id: 4, name: "Blower", key: "blower", enabled: false, type: "fan", hasCurrent: true, softFuse: 20, isDimmable: false, defaultState: "OFF" },
+      ],
+    });
+
+    assert.equal(yb.getBoardName(), "Frothfet");
+    assert.equal(yb.getChannelConfig(1).key, "indoor");
+
+    const deltas = collectDeltas(app);
+    const metas = collectMetas(app);
+    const cfg = deltas["electrical.frothfet.A1B2C3D4E5F6.config"];
+    assert.ok(cfg, "uuid scheme uses the flat uuid");
+    assert.equal(cfg.name, "Frothfet");
+    assert.equal(cfg.firmware_version, "2.0.0");
+    assert.equal(cfg.hardware_version, "FROTHFET_REV_D");
+    assert.equal(cfg.use_ssl, false);
+    assert.equal(cfg.ota_enabled, true);
+    assert.equal(cfg.mqtt_enabled, true);
+    assert.deepEqual(Object.keys(cfg.channels), ["indoor"], "only enabled channels");
+    assert.ok(!JSON.stringify(cfg).includes("secret"), "unknown fields are not carried over");
+    assert.equal(metas["electrical.frothfet.A1B2C3D4E5F6.board.bus_voltage"].units, "V");
+
+    // Live updates from the same firmware now reach the channel paths.
+    yb.handleUpdate({ msg: "update", uptime: 5000000, bus_voltage: 13.3, pwm: [{ id: 1, key: "indoor", state: "ON", voltage: 13.3, current: 0.04 }] });
+    const live = collectDeltas(app);
+    assert.equal(live["electrical.frothfet.A1B2C3D4E5F6.channel.indoor.state"], "ON");
+    close(live["electrical.frothfet.A1B2C3D4E5F6.channel.indoor.current"], 0.04, "current");
+  });
+
+  await t.test("normalizeConfigMessage leaves nested configs untouched", () => {
+    const plugin = createPlugin(createFakeApp());
+    const msg = configMessage([{ id: 1, key: "a", enabled: true }]);
+    assert.equal(plugin.normalizeConfigMessage(msg), msg);
+    const noPwm = { msg: "config", name: "x" };
+    assert.equal(plugin.normalizeConfigMessage(noPwm), noPwm);
+  });
+
   await t.test("getConfigBoardPath is always per-board and honours the uuid scheme", () => {
     const plugin = createPlugin(createFakeApp());
     const yb = plugin.createYarrboard("ff.local");
