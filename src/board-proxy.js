@@ -22,6 +22,7 @@
 
 const fs = require("fs");
 const path = require("path");
+const nodeTls = require("tls");
 const { ReverseProxy } = require("./reverse-proxy");
 
 // A descriptor value may be a plain value or a getter function so callers can
@@ -84,7 +85,13 @@ class BoardProxyManager {
     if ((descriptors || []).some((b) => b.enable_proxy)) {
       try {
         tls = getServerTls(this.app);
+        // Build the TLS context once here: a key that doesn't match its
+        // certificate (e.g. mid-renewal) would otherwise throw synchronously
+        // inside https.createServer, outside this fallback.
+        if (tls)
+          nodeTls.createSecureContext(tls);
       } catch (err) {
+        tls = null;
         this.app.setPluginError(`SignalK runs with SSL, but its certificate could not be read for the proxy, serving plain HTTP: ${err.message}`);
       }
     }

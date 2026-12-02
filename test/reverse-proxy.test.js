@@ -229,13 +229,20 @@ test("ReverseProxy over HTTPS", async (t) => {
   }
   const tls = { key: fs.readFileSync(keyFile), cert: fs.readFileSync(certFile) };
 
-  await t.test("serves HTTPS and WSS with the given certificate", async () => {
+  await t.test("serves HTTPS and WSS with the given certificate", async (st) => {
     const upstream = http.createServer((req, res) => res.end(`upstream saw ${req.url}`));
     const wsServer = new WebSocketServer({ server: upstream });
     wsServer.on("connection", (ws) => ws.on("message", (m) => ws.send(`echo:${m}`)));
     const upstreamPort = await listen(upstream);
+    // Close everything even if an assertion below fails, so the run can't hang.
+    st.after(() => {
+      wsServer.close();
+      if (upstream.listening)
+        upstream.close();
+    });
 
     const { proxy, ready } = startProxy({ target: `http://127.0.0.1:${upstreamPort}`, tls });
+    st.after(() => proxy.close());
     const proxyPort = await ready;
 
     const body = await new Promise((resolve, reject) => {

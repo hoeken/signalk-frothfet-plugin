@@ -187,14 +187,57 @@ test("proxies follow the SignalK server's SSL setting", async (t) => {
     assert.throws(() => getServerTls(appWith({ settings: { ssl: true }, configPath: noKey })));
   });
 
-  await t.test("with SSL the proxies get the server's TLS options and /boards reports secure", () => {
+  // Throwaway self-signed key/cert pair made at test time (no key checked in).
+  // Returns null when openssl isn't available.
+  function makeCert() {
+    const { execFileSync } = require("node:child_process");
+    const dir = configDir({});
+    const keyFile = path.join(dir, "k.pem");
+    const certFile = path.join(dir, "c.pem");
+    try {
+      execFileSync("openssl", ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", keyFile, "-out", certFile, "-days", "1", "-subj", "/CN=localhost"], { stdio: "ignore" });
+    } catch {
+      return null;
+    }
+    return { key: fs.readFileSync(keyFile, "utf8"), cert: fs.readFileSync(certFile, "utf8") };
+  }
+
+  await t.test("with SSL the proxies get the server's TLS options and /boards reports secure", (st) => {
+    const pair = makeCert();
+    if (!pair)
+      return st.skip("openssl not available");
+
     created.length = 0;
-    const dir = configDir({ "ssl-key.pem": "KEY", "ssl-cert.pem": CERT });
-    const mgr = new BoardProxyManager(appWith({ settings: { ssl: true }, configPath: dir }));
+    const dir = configDir({ "ssl-key.pem": pair.key, "ssl-cert.pem": pair.cert });
+    const app = appWith({ settings: { ssl: true }, configPath: dir });
+    const mgr = new BoardProxyManager(app);
     mgr.start([{ host: "wm1.local", proxy_port: 3200, enable_proxy: true }]);
 
-    assert.equal(created[0].opts.tls.cert.toString(), CERT);
+    assert.equal(created[0].opts.tls.cert.toString(), pair.cert);
     assert.equal(mgr.boards()[0].secure, true);
+    assert.equal(app.pluginErrors.length, 0);
+    mgr.stop();
+  });
+
+  await t.test("a key that doesn't match its certificate falls back to HTTP for every board", (st) => {
+    const a = makeCert();
+    const b = makeCert();
+    if (!a || !b)
+      return st.skip("openssl not available");
+
+    created.length = 0;
+    const dir = configDir({ "ssl-key.pem": a.key, "ssl-cert.pem": b.cert });
+    const app = appWith({ settings: { ssl: true }, configPath: dir });
+    const mgr = new BoardProxyManager(app);
+    mgr.start([
+      { host: "wm1.local", proxy_port: 3200, enable_proxy: true },
+      { host: "wm2.local", proxy_port: 3201, enable_proxy: true },
+    ]);
+
+    assert.equal(created.length, 2, "all proxies still start");
+    assert.ok(created.every((p) => p.opts.tls === undefined));
+    assert.ok(mgr.boards().every((x) => x.secure === false));
+    assert.match(app.pluginErrors[0], /certificate could not be read/);
     mgr.stop();
   });
 
