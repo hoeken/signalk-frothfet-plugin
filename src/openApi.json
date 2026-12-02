@@ -29,7 +29,7 @@
       "get": {
         "tags": ["boards"],
         "summary": "List boards with a running remote-access proxy",
-        "description": "Returns one entry per board that has the remote-access proxy enabled and successfully started. Boards configured without `enable_proxy`, without a `proxy_port`, or whose port collided with another board are not listed. The array is empty while the plugin is stopped or before any proxy has started.\n\nThe landing webapp uses this to build its board links: it keeps the host it was reached on (LAN name, mDNS, Tailscale IP, …) and swaps in each board's `proxy_port`.",
+        "description": "Returns one entry per board that has the remote-access proxy enabled and successfully started. Boards configured without `enable_proxy`, without a `proxy_port`, or whose port collided with another board are not listed. The array is empty while the plugin is stopped or before any proxy has started.\n\nThe landing webapp uses this to build its board links: it keeps the host it was reached on (LAN name, mDNS, Tailscale IP, …), swaps in each board's `proxy_port`, and uses `https` when `secure` is true.",
         "operationId": "listBoards",
         "responses": {
           "200": {
@@ -47,12 +47,14 @@
                     "host": "frothfet.local",
                     "name": "Engine Room",
                     "proxy_port": 3200,
+                    "secure": true,
                     "state": "CONNECTED"
                   },
                   {
                     "host": "192.168.1.42",
                     "name": "192.168.1.42",
                     "proxy_port": 3201,
+                    "secure": true,
                     "state": "RETRYING"
                   }
                 ]
@@ -83,6 +85,11 @@
             "type": "integer",
             "description": "Local port this board's web UI is served on. Combine with the host you reached this server on to build the board URL.",
             "example": 3200
+          },
+          "secure": {
+            "type": "boolean",
+            "description": "Whether the proxy serves HTTPS. It does when the SignalK server itself runs with SSL (using the server's certificate), so browsers holding an HSTS entry for the host can reach it; otherwise plain HTTP. Use it to pick the scheme of the board URL.",
+            "example": true
           },
           "state": {
             "type": "string",
